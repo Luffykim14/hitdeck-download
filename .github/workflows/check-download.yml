@@ -1,0 +1,22 @@
+name: 받기 확인
+# 로그인하지 않은 상태로 홈페이지 받기 주소에서 설치 파일을 받아 SHA-256을 맞춰 본다.
+on:
+  push:
+    branches: ["claude/project-thread-dlztvj"]
+  workflow_dispatch:
+permissions: {}
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - run: |
+          H=https://hitdeck.sinabroad.com/download; bad=0
+          t() { got=$(curl -fsSL --retry 2 "$1" -w '%{stderr}%{url_effective}\n' 2>url.txt | sha256sum | cut -d' ' -f1); if [ "$got" = "$2" ]; then echo "OK $1"; else echo "FAIL $1 $got"; bad=1; fi; }
+          t $H/rel/v1.0.5/HitDeck-mac-1.0.5-arm64.zip 07d7b834c51135a0bc74a18196324914171ddc92bcf7a69bea4b6bcbff6fcc7a
+          t $H/rel/v1.0.5/HitDeck-mac-1.0.5-x64.zip 3e33a8638709dc391368e300e730f3f814aafb10b9cce48fd62d7b4a9cdfa36d
+          t $H/rel/v0.33.0/HitDeck.exe 3bd7483820ce6741974cbbfa67b8f96ae711e79a1beb680b97cd9414671f7602
+          t $H/HitDeck.exe c3334b01ec1bb7301da74cf6051846983e1ac53486617a7ce8d0f37254794174
+          for p in / /terms /en/ /ja/ /subscription /webpay.js /update.json /plans.json; do echo "page $p $(curl -sL -o /dev/null -w '%{http_code}' https://hitdeck.sinabroad.com$p)"; done
+          for u in https://github.com/Luffykim14/hitdeck-web https://raw.githubusercontent.com/Luffykim14/hitdeck-web/main/terms.html https://github.com/Luffykim14/hitdeck-web/releases/download/v1.0.5/HitDeck-mac-1.0.5-x64.zip https://6b6db40a.hitdeck-web.pages.dev/terms https://c6bfdb94.hitdeck-web.pages.dev/terms https://hitdeck-web.pages.dev/ https://luffykim14.github.io/hitdeck-web/; do echo "old $(curl -s -o /dev/null -w '%{http_code} %{redirect_url}' "$u" | cut -c1-90) $u"; done
+          exit $bad
