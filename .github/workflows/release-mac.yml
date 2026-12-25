@@ -1,0 +1,49 @@
+name: 맥 1.0.8 릴리스
+# mac-1.0.8/의 zip 두 개를 SHA-256으로 확인한 뒤 릴리스 v1.0.8을 만들고, 로그인 없이 다시 받아 맞춰 본다.
+on:
+  push:
+    branches: ["claude/project-thread-dlztvj"]
+    paths: [".github/workflows/release-mac.yml"]
+permissions: {}
+env:
+  ARM: f131934e050f1f50648e3e457430aa750c81712478e2928de428085efd318a23
+  X64: 733339fa939e1f9ac94559fcb36226982034d3eaf608c2878ad36cbc22ef4a00
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: 해시 확인
+        run: |
+          printf '%s  %s\n' "$ARM" mac-1.0.8/HitDeck-mac-1.0.8-arm64.zip "$X64" mac-1.0.8/HitDeck-mac-1.0.8-x64.zip | sha256sum -c -
+      - name: 초안으로 만들고 올린 파일을 확인한 뒤 공개
+        run: |
+          set -euo pipefail
+          if gh release view v1.0.8 >/dev/null 2>&1; then echo "이미 v1.0.8이 있음"; exit 1; fi
+          gh release create v1.0.8 mac-1.0.8/*.zip --draft --latest=false --target main --title "HitDeck v1.0.8" --notes "HitDeck v1.0.8 (macOS)"
+          mkdir got && gh release download v1.0.8 --dir got
+          printf '%s  %s\n' "$ARM" got/HitDeck-mac-1.0.8-arm64.zip "$X64" got/HitDeck-mac-1.0.8-x64.zip | sha256sum -c -
+          gh release edit v1.0.8 --draft=false --latest=false
+          test "$(gh api "repos/$GH_REPO/releases/latest" --jq .tag_name)" = v0.33.0
+  check:
+    needs: release
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: 로그인 없이 받아 해시 확인
+        run: |
+          bad=0
+          t() { got=$(curl -fsSL --retry 5 --retry-all-errors --retry-delay 5 "$1" | sha256sum | cut -d' ' -f1); if [ "$got" = "$2" ]; then echo "OK $1"; else echo "FAIL $1 $got"; bad=1; fi; }
+          for b in https://github.com/Luffykim14/hitdeck-download/releases/download https://hitdeck.sinabroad.com/download/rel; do
+            t "$b/v1.0.8/HitDeck-mac-1.0.8-arm64.zip" "$ARM"
+            t "$b/v1.0.8/HitDeck-mac-1.0.8-x64.zip" "$X64"
+          done
+          exit $bad
