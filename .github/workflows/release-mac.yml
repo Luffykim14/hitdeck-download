@@ -1,13 +1,13 @@
-name: 맥 1.0.9 릴리스
-# mac-1.0.9/의 zip 두 개를 SHA-256으로 확인한 뒤 릴리스 v1.0.9을 만들고, 로그인 없이 다시 받아 맞춰 본다.
+name: 맥 1.0.10 릴리스
+# mac-1.0.10/의 zip 두 개를 SHA-256으로 확인한 뒤 릴리스 v1.0.10을 만들고, 로그인 없이 다시 받아 맞춰 본다.
 on:
   push:
     branches: ["claude/project-thread-dlztvj"]
     paths: [".github/workflows/release-mac.yml"]
 permissions: {}
 env:
-  ARM: e9d2b9d0890126009144a0ad3f4b97f4f76be160aa528b5ce5cfa9e97f47664e
-  X64: b3fc796397532428dabc2fe6f6de5a1b8d5f4b8a0b303a3e8c903bc6e6bbf3b4
+  ARM: 88615e9f675464f2e622b21d425b8a7149f8e009e6adce534227685f2bfaf6e7
+  X64: 2ee2047c92c7b67f6d71638c0b90f4cf891041af7d28830c7133a75e5ca2f429
 jobs:
   release:
     runs-on: ubuntu-latest
@@ -23,15 +23,15 @@ jobs:
           persist-credentials: false
       - name: 해시 확인
         run: |
-          printf '%s  %s\n' "$ARM" mac-1.0.9/HitDeck-mac-1.0.9-arm64.zip "$X64" mac-1.0.9/HitDeck-mac-1.0.9-x64.zip | sha256sum -c -
+          printf '%s  %s\n' "$ARM" mac-1.0.10/HitDeck-mac-1.0.10-arm64.zip "$X64" mac-1.0.10/HitDeck-mac-1.0.10-x64.zip | sha256sum -c -
       - name: 초안으로 만들고 올린 파일을 확인한 뒤 공개
         run: |
           set -euo pipefail
-          if gh release view v1.0.9 >/dev/null 2>&1; then echo "이미 v1.0.9이 있음"; exit 1; fi
-          gh release create v1.0.9 mac-1.0.9/*.zip --draft --latest=false --target main --title "HitDeck for Mac 1.0.9" --notes "맥용 히트덱 1.0.9. 무료로 쓸 수 있는 양이 늘었어요 (프리셋 2개, 버튼은 모두 합쳐 40개까지). Developer ID 서명·애플 공증."
-          mkdir got && gh release download v1.0.9 --dir got
-          printf '%s  %s\n' "$ARM" got/HitDeck-mac-1.0.9-arm64.zip "$X64" got/HitDeck-mac-1.0.9-x64.zip | sha256sum -c -
-          gh release edit v1.0.9 --draft=false --latest=false
+          if gh release view v1.0.10 >/dev/null 2>&1; then echo "이미 v1.0.10이 있음"; exit 1; fi
+          gh release create v1.0.10 mac-1.0.10/*.zip --draft --latest=false --target main --title "HitDeck for Mac 1.0.10" --notes "맥용 히트덱 1.0.10. 메뉴 막대 아이콘에 [받은 파일 폴더 열기]가 생겼어요, 버튼 편집의 제스처 표시를 프로로 맞췄어요. Developer ID 서명·애플 공증."
+          mkdir got && gh release download v1.0.10 --dir got
+          printf '%s  %s\n' "$ARM" got/HitDeck-mac-1.0.10-arm64.zip "$X64" got/HitDeck-mac-1.0.10-x64.zip | sha256sum -c -
+          gh release edit v1.0.10 --draft=false --latest=false
           test "$(gh api "repos/$GH_REPO/releases/latest" --jq .tag_name)" = v0.33.0
   check:
     needs: release
@@ -43,7 +43,7 @@ jobs:
           bad=0
           t() { got=$(curl -fsSL --retry 5 --retry-all-errors --retry-delay 5 "$1" | sha256sum | cut -d' ' -f1); if [ "$got" = "$2" ]; then echo "OK $1"; else echo "FAIL $1 $got"; bad=1; fi; }
           for b in https://github.com/Luffykim14/hitdeck-download/releases/download https://hitdeck.sinabroad.com/download/rel; do
-            t "$b/v1.0.9/HitDeck-mac-1.0.9-arm64.zip" "$ARM"
-            t "$b/v1.0.9/HitDeck-mac-1.0.9-x64.zip" "$X64"
+            t "$b/v1.0.10/HitDeck-mac-1.0.10-arm64.zip" "$ARM"
+            t "$b/v1.0.10/HitDeck-mac-1.0.10-x64.zip" "$X64"
           done
           exit $bad
