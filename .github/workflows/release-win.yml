@@ -1,0 +1,45 @@
+name: 윈도우 1.0.10 파일 올리기
+# win-1.0.10/의 조각을 합쳐 SHA-256을 확인한 뒤, 이미 있는 릴리스 v1.0.10에 HitDeck.exe만 더하고, 로그인 없이 다시 받아 맞춰 본다.
+on:
+  push:
+    branches: ["claude/project-thread-ix3ukw"]
+    paths: [".github/workflows/release-win.yml"]
+permissions: {}
+env:
+  EXE: 4e120848d080f12f53b80f557d1aa123103f3fa57d095a47db1225ebd9a5c10f
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: 합치고 해시 확인
+        run: |
+          cat win-1.0.10/HitDeck.exe.001 win-1.0.10/HitDeck.exe.002 > HitDeck.exe
+          echo "$EXE  HitDeck.exe" | sha256sum -c -
+      - name: 릴리스에 더하기 (같은 이름이 이미 있으면 덮지 않고 실패)
+        run: |
+          set -euo pipefail
+          gh release upload v1.0.10 HitDeck.exe
+          gh release view v1.0.10 --json assets --jq '.assets[].name'
+          test "$(gh api "repos/$GH_REPO/releases/latest" --jq .tag_name)" = v0.33.0
+  check:
+    needs: release
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: 로그인 없이 받아 해시 확인
+        run: |
+          bad=0
+          for b in https://github.com/Luffykim14/hitdeck-download/releases/download https://hitdeck.sinabroad.com/download/rel; do
+            got=$(curl -fsSL --retry 5 --retry-all-errors --retry-delay 5 "$b/v1.0.10/HitDeck.exe" | sha256sum | cut -d' ' -f1)
+            if [ "$got" = "$EXE" ]; then echo "OK $b"; else echo "FAIL $b $got"; bad=1; fi
+          done
+          exit $bad
