@@ -1,12 +1,14 @@
-name: 윈도우 1.0.10 파일 올리기
-# win-1.0.10/의 조각을 합쳐 SHA-256을 확인한 뒤, 이미 있는 릴리스 v1.0.10에 HitDeck.exe만 더하고, 로그인 없이 다시 받아 맞춰 본다.
+name: 1.0.11 릴리스 (윈도우·맥)
+# win-1.0.11/의 조각과 mac-1.0.11/의 zip을 SHA-256으로 확인한 뒤 릴리스 v1.0.11을 만들고, 로그인 없이 다시 받아 맞춰 본다.
 on:
   push:
     branches: ["claude/project-thread-ix3ukw"]
     paths: [".github/workflows/release-win.yml"]
 permissions: {}
 env:
-  EXE: 4e120848d080f12f53b80f557d1aa123103f3fa57d095a47db1225ebd9a5c10f
+  EXE: 20a89a2b76fe9937d896db212eee044030c6981c295419c07fd3088d73b0d342
+  ARM: 8c09fc5cfca14f728adde36c1a04d4f6430acc2172a2b4dea71b5ed86b2030bd
+  X64: a4e3f568a3a48a35c75918a71bd73ed4a132248965cf36169f6d8e8a6b97b4aa
 jobs:
   release:
     runs-on: ubuntu-latest
@@ -22,13 +24,19 @@ jobs:
           persist-credentials: false
       - name: 합치고 해시 확인
         run: |
-          cat win-1.0.10/HitDeck.exe.001 win-1.0.10/HitDeck.exe.002 > HitDeck.exe
-          echo "$EXE  HitDeck.exe" | sha256sum -c -
-      - name: 릴리스에 더하기 (같은 이름이 이미 있으면 덮지 않고 실패)
+          mkdir up got
+          cat win-1.0.11/HitDeck.exe.001 win-1.0.11/HitDeck.exe.002 > up/HitDeck.exe
+          cp mac-1.0.11/*.zip up/
+          printf '%s  %s\n' "$EXE" HitDeck.exe "$ARM" HitDeck-mac-1.0.11-arm64.zip "$X64" HitDeck-mac-1.0.11-x64.zip > sums
+          (cd up && sha256sum -c ../sums)
+      - name: 초안으로 만들고 올린 파일을 확인한 뒤 공개
         run: |
           set -euo pipefail
-          gh release upload v1.0.10 HitDeck.exe
-          gh release view v1.0.10 --json assets --jq '.assets[].name'
+          if gh release view v1.0.11 >/dev/null 2>&1; then echo "이미 v1.0.11이 있음"; exit 1; fi
+          gh release create v1.0.11 up/* --draft --latest=false --target main --title "HitDeck 1.0.11 (Windows, Mac)" --notes "히트덱 1.0.11. 프리셋과 버튼을 무료로 제한 없이 만들 수 있어요, 같은 와이파이에서 PC 화면 보기·조작과 파일 주고받기가 무료예요. 맥은 Developer ID 서명·애플 공증."
+          gh release download v1.0.11 --dir got
+          (cd got && sha256sum -c ../sums)
+          gh release edit v1.0.11 --draft=false --latest=false
           test "$(gh api "repos/$GH_REPO/releases/latest" --jq .tag_name)" = v0.33.0
   check:
     needs: release
@@ -38,8 +46,10 @@ jobs:
       - name: 로그인 없이 받아 해시 확인
         run: |
           bad=0
+          t() { got=$(curl -fsSL --retry 5 --retry-all-errors --retry-delay 5 "$1" | sha256sum | cut -d' ' -f1); if [ "$got" = "$2" ]; then echo "OK $1"; else echo "FAIL $1 $got"; bad=1; fi; }
           for b in https://github.com/Luffykim14/hitdeck-download/releases/download https://hitdeck.sinabroad.com/download/rel; do
-            got=$(curl -fsSL --retry 5 --retry-all-errors --retry-delay 5 "$b/v1.0.10/HitDeck.exe" | sha256sum | cut -d' ' -f1)
-            if [ "$got" = "$EXE" ]; then echo "OK $b"; else echo "FAIL $b $got"; bad=1; fi
+            t "$b/v1.0.11/HitDeck.exe" "$EXE"
+            t "$b/v1.0.11/HitDeck-mac-1.0.11-arm64.zip" "$ARM"
+            t "$b/v1.0.11/HitDeck-mac-1.0.11-x64.zip" "$X64"
           done
           exit $bad
